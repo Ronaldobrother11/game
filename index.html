@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>몬스터 컨티뉴엄: 프로젝트 오리진</title>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-dark: #1d4ed8;
+            --secondary: #10b981;
+            --bg-dark: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.92);
+            --panel-border: rgba(255, 255, 255, 0.15);
+            --text-light: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-gold: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 1280px;
+            max-height: 720px;
+            aspect-ratio: 16 / 9;
+            background: #000;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            image-rendering: pixelated;
+        }
+
+        /* UI Overlays */
+        .ui-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 16px;
+        }
+
+        .interactive {
+            pointer-events: auto;
+        }
+
+        /* HUD Header */
+        .hud-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .hud-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            backdrop-filter: blur(8px);
+            padding: 10px 16px;
+            border-radius: 12px;
+            color: var(--text-light);
+            font-size: 14px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        /* HUD Buttons */
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--panel-border);
+            color: var(--text-light);
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.25);
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            border-color: var(--primary-dark);
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+        }
+
+        /* Modals & Full Windows */
+        .modal {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        .modal.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            width: 90%;
+            max-width: 900px;
+            height: 85%;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--panel-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--accent-gold);
+        }
+
+        .modal-body {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 16px;
+        }
+
+        /* Battle Overlay */
+        .battle-overlay {
+            position: absolute;
+            inset: 0;
+            background: transparent;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 24px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .battle-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .battle-status-box {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            padding: 12px 18px;
+            border-radius: 12px;
+            width: 280px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+        }
+
+        .hp-bar-outer, .exp-bar-outer {
+            width: 100%;
+            height: 10px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 6px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .hp-bar-inner {
+            height: 100%;
+            background: #22c55e;
+            width: 100%;
+            transition: width 0.3s ease, background-color 0.3s ease;
+        }
+
+        .exp-bar-inner {
+            height: 100%;
+            background: #3b82f6;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .battle-actions {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            padding: 16px;
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 16px;
+            height: 140px;
+        }
+
+        .battle-msg {
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 15px;
+            line-height: 1.5;
+            overflow-y: auto;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .action-btns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        /* Touch Controls */
+        .d-pad {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 120px;
+            height: 120px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 4px;
+            opacity: 0.6;
+            transition: opacity 0.2s;
+        }
+
+        .d-pad:hover { opacity: 0.9; }
+
+        .d-btn {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* Notifications */
+        #notification-zone {
+            position: absolute;
+            top: 70px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 200;
+            pointer-events: none;
+        }
+
+        .toast {
+            background: var(--panel-bg);
+            border-left: 4px solid var(--accent-gold);
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            animation: slideIn 0.3s ease forwards;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* Tooltip & Cards */
+        .mon-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            position: relative;
+        }
+
+        .mon-card.shiny {
+            border-color: var(--accent-gold);
+            background: rgba(245, 158, 11, 0.08);
+        }
+
+        .badge {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .type-화염 { background: #ef4444; color: #fff; }
+        .type-수류 { background: #3b82f6; color: #fff; }
+        .type-대자연 { background: #22c55e; color: #fff; }
+        .type-뇌전 { background: #eab308; color: #000; }
+        .type-빙결 { background: #06b6d4; color: #fff; }
+        .type-암석 { background: #78350f; color: #fff; }
+        .type-질풍 { background: #14b8a6; color: #fff; }
+        .type-암흑 { background: #581c87; color: #fff; }
+        .type-광휘 { background: #fde047; color: #000; }
+        .type-신비 { background: #ec4899; color: #fff; }
+
+        @media (max-width: 768px) {
+            .battle-actions { grid-template-columns: 1fr; height: auto; }
+            .modal-content { width: 95%; height: 90%; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 메인 월드 UI 레이어 -->
+    <div class="ui-layer" id="world-ui">
+        <div class="hud-header">
+            <div class="hud-card">
+                <div>
+                    <div id="hud-player-name" style="font-weight: bold; color: var(--accent-gold);">모험가 트레이너</div>
+                    <div style="font-size: 11px; color: var(--text-muted);" id="hud-location">시작의 초원</div>
+                </div>
+                <div style="border-left: 1px solid var(--panel-border); padding-left: 10px;">
+                    <div>💰 <span id="hud-gold">1,000</span> 골드</div>
+                    <div style="font-size: 11px; color: #38bdf8;" id="hud-time">12:00 (낮)</div>
+                </div>
+            </div>
+
+            <div class="btn-group interactive">
+                <button class="btn" onclick="Game.ui.openModal('pokedex')">📖 도감</button>
+                <button class="btn" onclick="Game.ui.openModal('party')">🐾 나의 팀</button>
+                <button class="btn" onclick="Game.ui.openModal('inventory')">🎒 가방</button>
+                <button class="btn" onclick="Game.ui.openModal('shop')">🏪 상점</button>
+                <button class="btn" onclick="Game.ui.openModal('quests')">📜 퀘스트</button>
+                <button class="btn" onclick="Game.ui.openModal('system')">⚙️ 설정</button>
+            </div>
+        </div>
+
+        <!-- 터치 조작용 방향키 -->
+        <div class="d-pad interactive" id="dpad">
+            <div></div>
+            <div class="d-btn" id="btn-up">▲</div>
+            <div></div>
+            <div class="d-btn" id="btn-left">◀</div>
+            <div class="d-btn" id="btn-action">A</div>
+            <div class="d-btn" id="btn-right">▶</div>
+            <div></div>
+            <div class="d-btn" id="btn-down">▼</div>
+            <div></div>
+        </div>
+    </div>
+
+    <!-- 전투 화면 오버레이 -->
+    <div class="battle-overlay" id="battle-ui">
+        <!-- 적 몬스터 상태창 -->
+        <div class="battle-status-box" style="align-self: flex-start;">
+            <div style="display: flex; justify-content: space-between; font-weight: bold;">
+                <span id="enemy-name">몬스터</span>
+                <span id="enemy-level">Lv.5</span>
+            </div>
+            <div style="display: flex; gap: 4px; margin-top: 4px;" id="enemy-badges"></div>
+            <div class="hp-bar-outer"><div class="hp-bar-inner" id="enemy-hp-fill"></div></div>
+            <div style="font-size: 10px; text-align: right; margin-top: 2px;" id="enemy-hp-text">100/100</div>
+        </div>
+
+        <!-- 플레이어 몬스터 상태창 -->
+        <div class="battle-status-box" style="align-self: flex-end;">
+            <div style="display: flex; justify-content: space-between; font-weight: bold;">
+                <span id="player-mon-name">나의 몬스터</span>
+                <span id="player-mon-level">Lv.5</span>
+            </div>
+            <div style="display: flex; gap: 4px; margin-top: 4px;" id="player-badges"></div>
+            <div class="hp-bar-outer"><div class="hp-bar-inner" id="player-hp-fill"></div></div>
+            <div style="font-size: 10px; text-align: right; margin-top: 2px;" id="player-hp-text">100/100</div>
+            <div class="exp-bar-outer"><div class="exp-bar-inner" id="player-exp-fill"></div></div>
+        </div>
+
+        <!-- 전투 행동 제어 패널 -->
+        <div class="battle-actions interactive">
+            <div class="battle-msg" id="battle-log">야생의 몬스터가 나타났다!</div>
+            <div class="action-btns" id="battle-main-btns">
+                <button class="btn btn-primary" onclick="Game.battle.showSkillMenu()">⚔️ 공격 기술</button>
+                <button class="btn" style="background:#10b981;" onclick="Game.battle.showItemMenu()">🎒 도구 사용</button>
+                <button class="btn" style="background:#8b5cf6;" onclick="Game.battle.showSwitchMenu()">🔄 교체하기</button>
+                <button class="btn" style="background:#ef4444;" onclick="Game.battle.runAway()">🏃 도망치기</button>
+            </div>
+            <div class="action-btns" id="battle-sub-btns" style="display: none; grid-template-columns: repeat(2, 1fr);">
+                <!-- 서브 메뉴 동적 생성 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 창 -->
+    <div class="modal" id="modal-container">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title" id="modal-title">창 제목</div>
+                <button class="btn" onclick="Game.ui.closeModal()">✕ 닫기</button>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 메시지 -->
+    <div id="notification-zone"></div>
+</div>
+
+<script>
+/**
+ * 몬스터 컨티뉴엄 - 핵심 게임 엔진
+ * 완전 한글화 및 승리 시 동료 획득 시스템 적용
+ */
+
+// --- 1. 전역 상수 및 설정 ---
+const CANVAS_WIDTH = 1280;
+const CANVAS_HEIGHT = 720;
+const TILE_SIZE = 48;
+
+// 한글화된 속성 정의
+const TYPES = {
+    FLAME: '화염', AQUA: '수류', NATURE: '대자연', THUNDER: '뇌전',
+    FROST: '빙결', STONE: '암석', WIND: '질풍', SHADOW: '암흑',
+    LIGHT: '광휘', MYSTIC: '신비'
+};
+
+// 속성 상성표 (공격자 -> 방어자 상성 계수)
+const TYPE_CHART = {
+    '화염': { '대자연': 2.0, '빙결': 2.0, '수류': 0.5, '화염': 0.5, '암석': 0.5 },
+    '수류': { '화염': 2.0, '암석': 2.0, '대자연': 0.5, '수류': 0.5, '뇌전': 0.5 },
+    '대자연': { '수류': 2.0, '암석': 2.0, '화염': 0.5, '대자연': 0.5, '질풍': 0.5 },
+    '뇌전': { '수류': 2.0, '질풍': 2.0, '뇌전': 0.5, '암석': 0.0, '대자연': 0.5 },
+    '빙결': { '대자연': 2.0, '질풍': 2.0, '화염': 0.5, '빙결': 0.5, '암석': 0.5 },
+    '암석': { '화염': 2.0, '뇌전': 2.0, '빙결': 2.0, '질풍': 0.5 },
+    '질풍': { '대자연': 2.0, '암석': 0.5, '뇌전': 0.5 },
+    '암흑': { '광휘': 2.0, '신비': 2.0, '암흑': 0.5 },
+    '광휘': { '암흑': 2.0, '화염': 0.5, '수류': 0.5, '대자연': 0.5 },
+    '신비': { '암흑': 2.0, '신비': 2.0, '광휘': 0.5 }
+};
+
+// --- 2. 오디오 합성 엔진 ---
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    }
+
+    playTone(freq, type = 'sine', duration = 0.1, vol = 0.1) {
+        if (this.muted) return;
+        this.init();
+        try {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.00001, this.ctx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+        } catch(e) {}
+    }
+
+    playSFX(key) {
+        switch(key) {
+            case 'click': this.playTone(600, 'sine', 0.05, 0.1); break;
+            case 'hit': this.playTone(150, 'sawtooth', 0.2, 0.2); break;
+            case 'catch': 
+                this.playTone(400, 'sine', 0.1, 0.2);
+                setTimeout(() => this.playTone(800, 'sine', 0.3, 0.2), 100);
+                break;
+            case 'victory':
+                [440, 554, 659, 880].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 'triangle', 0.2, 0.15), i * 120);
+                });
+                break;
+        }
+    }
+}
+
+// --- 3. 몬스터 데이터베이스 엔진 (150종 직관적인 한국어 조합 이름) ---
+class MonsterDatabase {
+    constructor() {
+        this.monsters = [];
+        this.skills = [];
+        this.generateSkillPool();
+        this.generate150Monsters();
+    }
+
+    generateSkillPool() {
+        const types = Object.values(TYPES);
+        types.forEach(type => {
+            this.skills.push(
+                { id: `${type}_1`, name: `${type} 일격`, type, power: 40, accuracy: 100, pp: 35 },
+                { id: `${type}_2`, name: `${type} 폭발`, type, power: 65, accuracy: 95, pp: 20 },
+                { id: `${type}_3`, name: `${type} 대폭발`, type, power: 90, accuracy: 90, pp: 10 },
+                { id: `${type}_4`, name: `궁극의 ${type}`, type, power: 120, accuracy: 80, pp: 5 }
+            );
+        });
+        this.skills.push({ id: 'NOR_1', name: '몸통 박치기', type: '암석', power: 35, accuracy: 100, pp: 40 });
+    }
+
+    generate150Monsters() {
+        // 한국어 포켓몬 스타일 이름 조합 단어장
+        const prefixes = ['불꽃', '물결', '풀잎', '찌릿', '얼음', '바위', '바람', '어둠', '빛의', '신비', '용의', '골렘', '회오리', '제왕', '오로라'];
+        const suffixes = ['몬', '고래', '새', '범', '곰', '드래곤', '여우', '늑대', '사자', '거북', '나비', '전설', '기사', '영혼', '킹'];
+        const types = Object.values(TYPES);
+
+        for (let i = 1; i <= 150; i++) {
+            const type = types[(i - 1) % types.length];
+            const name = prefixes[(i - 1) % prefixes.length] + suffixes[Math.floor((i - 1) / 10) % suffixes.length];
+            
+            const baseHp = 45 + (i % 10) * 5 + Math.floor(i / 15) * 3;
+            const baseAtk = 40 + ((i * 3) % 45) + Math.floor(i / 15) * 3;
+            const baseDef = 40 + ((i * 7) % 40) + Math.floor(i / 15) * 3;
+            const baseSpd = 35 + ((i * 5) % 50) + Math.floor(i / 15) * 3;
+
+            let rarity = '일반';
+            if (i % 15 === 0) rarity = '전설';
+            else if (i % 5 === 0) rarity = '희귀';
+
+            const typeSkills = this.skills.filter(s => s.type === type);
+            const mSkills = [this.skills.find(s => s.id === 'NOR_1'), ...typeSkills.slice(0, 3)];
+
+            this.monsters.push({
+                id: i,
+                name: name,
+                type: type,
+                rarity: rarity,
+                baseStats: { hp: baseHp, atk: baseAtk, def: baseDef, spd: baseSpd },
+                skills: mSkills,
+                evolveLevel: (i % 3 === 1 && i <= 120) ? 16 : (i % 3 === 2 && i <= 120) ? 36 : null,
+                evolveTo: (i % 3 !== 0 && i < 150) ? i + 1 : null,
+                description: `${Math.ceil(i / 20)}번 자생 구역에서 관찰된 몬스터입니다. ${type} 에너지를 활용합니다.`
+            });
+        }
+    }
+
+    getTemplate(id) {
+        return this.monsters.find(m => m.id === id) || this.monsters[0];
+    }
+}
+
+// --- 4. 개별 몬스터 인스턴스 클래스 ---
+class Monster {
+    constructor(template, level = 5, isShiny = false) {
+        this.template = template;
+        this.id = template.id;
+        this.name = template.name;
+        this.type = template.type;
+        this.level = level;
+        this.isShiny = isShiny;
+
+        const statMult = 1 + (level * 0.08);
+        this.maxHp = Math.floor(template.baseStats.hp * statMult);
+        this.currentHp = this.maxHp;
+        this.atk = Math.floor(template.baseStats.atk * statMult);
+        this.def = Math.floor(template.baseStats.def * statMult);
+        this.spd = Math.floor(template.baseStats.spd * statMult);
+
+        this.exp = 0;
+        this.maxExp = Math.floor(4 * Math.pow(level, 2.5));
+        this.skills = JSON.parse(JSON.stringify(template.skills));
+        this.status = null;
+    }
+
+    gainExp(amount) {
+        this.exp += amount;
+        let leveledUp = false;
+        while (this.exp >= this.maxExp) {
+            this.exp -= this.maxExp;
+            this.level++;
+            this.maxExp = Math.floor(4 * Math.pow(this.level, 2.5));
+            this.recalculateStats();
+            leveledUp = true;
+        }
+        return leveledUp;
+    }
+
+    recalculateStats() {
+        const statMult = 1 + (this.level * 0.08);
+        const hpRatio = this.currentHp / this.maxHp;
+        this.maxHp = Math.floor(this.template.baseStats.hp * statMult);
+        this.currentHp = Math.floor(this.maxHp * hpRatio);
+        this.atk = Math.floor(this.template.baseStats.atk * statMult);
+        this.def = Math.floor(this.template.baseStats.def * statMult);
+        this.spd = Math.floor(this.template.baseStats.spd * statMult);
+    }
+}
+
+// --- 5. 맵 & 월드 탐험 엔진 ---
+class MapEngine {
+    constructor() {
+        this.cols = 40;
+        this.rows = 40;
+        this.grid = [];
+        this.generateMap();
+    }
+
+    generateMap() {
+        for (let r = 0; r < this.rows; r++) {
+            this.grid[r] = [];
+            for (let c = 0; c < this.cols; c++) {
+                if (r === 0 || c === 0 || r === this.rows - 1 || c === this.cols - 1) {
+                    this.grid[r][c] = 1;
+                } else if (Math.random() < 0.15 && (r > 3 || c > 3)) {
+                    this.grid[r][c] = 2;
+                } else if (Math.random() < 0.08) {
+                    this.grid[r][c] = 1;
+                } else {
+                    this.grid[r][c] = 0;
+                }
+            }
+        }
+        this.grid[2][2] = 0;
+        this.grid[2][3] = 0;
+        this.grid[3][2] = 0;
+    }
+
+    getBiomeByCoords(x, y) {
+        if (x < 15 && y < 15) return { name: '시작의 초원', monRange: [1, 20] };
+        if (x >= 15 && y < 15) return { name: '신비로운 숲', monRange: [21, 40] };
+        if (x < 15 && y >= 15) return { name: '어둠의 동굴', monRange: [41, 60] };
+        if (x >= 15 && y >= 15 && x < 30) return { name: '뜨거운 사막', monRange: [61, 80] };
+        return { name: '고대 유적지', monRange: [81, 150] };
+    }
+
+    draw(ctx, camera) {
+        const startCol = Math.max(0, Math.floor(camera.x / TILE_SIZE));
+        const endCol = Math.min(this.cols, Math.ceil((camera.x + CANVAS_WIDTH) / TILE_SIZE));
+        const startRow = Math.max(0, Math.floor(camera.y / TILE_SIZE));
+        const endRow = Math.min(this.rows, Math.ceil((camera.y + CANVAS_HEIGHT) / TILE_SIZE));
+
+        for (let r = startRow; r < endRow; r++) {
+            for (let c = startCol; c < endCol; c++) {
+                const posX = c * TILE_SIZE - camera.x;
+                const posY = r * TILE_SIZE - camera.y;
+
+                const tileType = this.grid[r][c];
+                if (tileType === 0) {
+                    ctx.fillStyle = '#22c55e';
+                } else if (tileType === 1) {
+                    ctx.fillStyle = '#15803d';
+                } else if (tileType === 2) {
+                    ctx.fillStyle = '#16a34a';
+                }
+
+                ctx.fillRect(posX, posY, TILE_SIZE, TILE_SIZE);
+                ctx.strokeStyle = 'rgba(0,0,0,0.05)';
+                ctx.strokeRect(posX, posY, TILE_SIZE, TILE_SIZE);
+
+                if (tileType === 2) {
+                    ctx.fillStyle = '#14532d';
+                    ctx.fillRect(posX + 8, posY + 12, 6, 24);
+                    ctx.fillRect(posX + 22, posY + 8, 6, 28);
+                    ctx.fillRect(posX + 34, posY + 16, 6, 20);
+                }
+            }
+        }
+    }
+}
+
+// --- 6. 플레이어 컨트롤러 ---
+class Player {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.speed = 4;
+        this.width = 36;
+        this.height = 36;
+        this.direction = 'down';
+        this.isMoving = false;
+        this.gold = 1000;
+        this.party = [];
+        this.inventory = [
+            { id: 'capsule_std', name: '기본 캡슐', count: 10, catchRate: 1.0, price: 100 },
+            { id: 'capsule_ultra', name: '울트라 캡슐', count: 3, catchRate: 2.5, price: 500 },
+            { id: 'potion_heal', name: '체력 포션', count: 5, healAmount: 50, price: 200 }
+        ];
+        this.quests = [
+            { id: 1, title: '첫 걸음', desc: '야생 몬스터 1마리 포획/쓰러뜨려 동료 만들기', progress: 0, target: 1, done: false, reward: 500 }
+        ];
+        this.pokedex = new Set();
+    }
+
+    update(keys, mapEngine, onEncounter) {
+        let dx = 0;
+        let dy = 0;
+
+        if (keys['ArrowUp'] || keys['w']) { dy -= this.speed; this.direction = 'up'; }
+        if (keys['ArrowDown'] || keys['s']) { dy += this.speed; this.direction = 'down'; }
+        if (keys['ArrowLeft'] || keys['a']) { dx -= this.speed; this.direction = 'left'; }
+        if (keys['ArrowRight'] || keys['d']) { dx += this.speed; this.direction = 'right'; }
+
+        if (dx !== 0 || dy !== 0) {
+            this.isMoving = true;
+            const newX = this.x + dx;
+            const newY = this.y + dy;
+
+            const tileC = Math.floor((newX + this.width / 2) / TILE_SIZE);
+            const tileR = Math.floor((newY + this.height / 2) / TILE_SIZE);
+
+            if (mapEngine.grid[tileR] && mapEngine.grid[tileR][tileC] !== 1) {
+                this.x = newX;
+                this.y = newY;
+
+                if (mapEngine.grid[tileR][tileC] === 2 && Math.random() < 0.02) {
+                    onEncounter(tileC, tileR);
+                }
+            }
+        } else {
+            this.isMoving = false;
+        }
+    }
+
+    draw(ctx, camera) {
+        const posX = this.x - camera.x;
+        const posY = this.y - camera.y;
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(posX + this.width / 2, posY + this.height / 2, this.width / 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        let eyeX = posX + this.width / 2;
+        let eyeY = posY + this.height / 2;
+        if (this.direction === 'up') eyeY -= 8;
+        if (this.direction === 'down') eyeY += 8;
+        if (this.direction === 'left') eyeX -= 8;
+        if (this.direction === 'right') eyeX += 8;
+        ctx.arc(eyeX, eyeY, 4, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+// --- 7. 턴제 전투 시스템 ---
+class BattleSystem {
+    constructor(game) {
+        this.game = game;
+        this.active = false;
+        this.playerMon = null;
+        this.enemyMon = null;
+        this.isTurnLocked = false;
+    }
+
+    startBattle(enemyMon) {
+        this.active = true;
+        this.enemyMon = enemyMon;
+        this.playerMon = this.game.player.party.find(m => m.currentHp > 0) || this.game.player.party[0];
+        
+        this.game.player.pokedex.add(enemyMon.id);
+        this.game.sound.playSFX('hit');
+
+        document.getElementById('battle-ui').classList.add('active');
+        this.log(`야생의 [${enemyMon.isShiny ? '✨ 이로치 ' : ''}${enemyMon.name}] 이(가) 나타났다!`);
+        this.updateUI();
+    }
+
+    log(msg) {
+        const logBox = document.getElementById('battle-log');
+        logBox.innerHTML += `<div>${msg}</div>`;
+        logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    updateUI() {
+        if (!this.playerMon || !this.enemyMon) return;
+
+        document.getElementById('player-mon-name').innerText = (this.playerMon.isShiny ? '✨ ' : '') + this.playerMon.name;
+        document.getElementById('player-mon-level').innerText = `Lv.${this.playerMon.level}`;
+        document.getElementById('player-hp-text').innerText = `${this.playerMon.currentHp}/${this.playerMon.maxHp}`;
+        const pHpPct = Math.max(0, (this.playerMon.currentHp / this.playerMon.maxHp) * 100);
+        document.getElementById('player-hp-fill').style.width = `${pHpPct}%`;
+        document.getElementById('player-exp-fill').style.width = `${(this.playerMon.exp / this.playerMon.maxExp) * 100}%`;
+        document.getElementById('player-badges').innerHTML = `<span class="badge type-${this.playerMon.type}">${this.playerMon.type}</span>`;
+
+        document.getElementById('enemy-name').innerText = (this.enemyMon.isShiny ? '✨ ' : '') + this.enemyMon.name;
+        document.getElementById('enemy-level').innerText = `Lv.${this.enemyMon.level}`;
+        document.getElementById('enemy-hp-text').innerText = `${this.enemyMon.currentHp}/${this.enemyMon.maxHp}`;
+        const eHpPct = Math.max(0, (this.enemyMon.currentHp / this.enemyMon.maxHp) * 100);
+        document.getElementById('enemy-hp-fill').style.width = `${eHpPct}%`;
+        document.getElementById('enemy-badges').innerHTML = `<span class="badge type-${this.enemyMon.type}">${this.enemyMon.type}</span>`;
+
+        document.getElementById('player-hp-fill').style.backgroundColor = pHpPct < 20 ? '#ef4444' : pHpPct < 50 ? '#eab308' : '#22c55e';
+        document.getElementById('enemy-hp-fill').style.backgroundColor = eHpPct < 20 ? '#ef4444' : eHpPct < 50 ? '#eab308' : '#22c55e';
+    }
+
+    showSkillMenu() {
+        if (this.isTurnLocked) return;
+        const subBtns = document.getElementById('battle-sub-btns');
+        const mainBtns = document.getElementById('battle-main-btns');
+        subBtns.innerHTML = '';
+
+        this.playerMon.skills.forEach(skill => {
+            const btn = document.createElement('button');
+            btn.className = 'btn';
+            btn.innerHTML = `<div>${skill.name}</div><div style="font-size:10px; color:#94a3b8;">위력: ${skill.power}</div>`;
+            btn.onclick = () => this.executePlayerTurn('skill', skill);
+            subBtns.appendChild(btn);
+        });
+
+        const backBtn = document.createElement('button');
+        backBtn.className = 'btn';
+        backBtn.innerText = '🔙 뒤로가기';
+        backBtn.onclick = () => {
+            subBtns.style.display = 'none';
+            mainBtns.style.display = 'grid';
+        };
+        subBtns.appendChild(backBtn);
+
+        mainBtns.style.display = 'none';
+        subBtns.style.display = 'grid';
+    }
+
+    showItemMenu() {
+        if (this.isTurnLocked) return;
+        const subBtns = document.getElementById('battle-sub-btns');
+        const mainBtns = document.getElementById('battle-main-btns');
+        subBtns.innerHTML = '';
+
+        this.game.player.inventory.forEach(item => {
+            if (item.count > 0) {
+                const btn = document.createElement('button');
+                btn.className = 'btn';
+                btn.innerText = `${item.name} (${item.count}개)`;
+                btn.onclick = () => this.executePlayerTurn('item', item);
+                subBtns.appendChild(btn);
+            }
+        });
+
+        const backBtn = document.createElement('button');
+        backBtn.className = 'btn';
+        backBtn.innerText = '🔙 뒤로가기';
+        backBtn.onclick = () => {
+            subBtns.style.display = 'none';
+            mainBtns.style.display = 'grid';
+        };
+        subBtns.appendChild(backBtn);
+
+        mainBtns.style.display = 'none';
+        subBtns.style.display = 'grid';
+    }
+
+    showSwitchMenu() {
+        if (this.isTurnLocked) return;
+        const subBtns = document.getElementById('battle-sub-btns');
+        const mainBtns = document.getElementById('battle-main-btns');
+        subBtns.innerHTML = '';
+
+        this.game.player.party.forEach((mon) => {
+            if (mon !== this.playerMon && mon.currentHp > 0) {
+                const btn = document.createElement('button');
+                btn.className = 'btn';
+                btn.innerText = `${mon.name} (체력:${mon.currentHp})`;
+                btn.onclick = () => {
+                    this.playerMon = mon;
+                    this.log(`선출 몬스터를 [${mon.name}] (으)로 교체했다!`);
+                    this.updateUI();
+                    this.executeEnemyTurn();
+                };
+                subBtns.appendChild(btn);
+            }
+        });
+
+        const backBtn = document.createElement('button');
+        backBtn.className = 'btn';
+        backBtn.innerText = '🔙 뒤로가기';
+        backBtn.onclick = () => {
+            subBtns.style.display = 'none';
+            mainBtns.style.display = 'grid';
+        };
+        subBtns.appendChild(backBtn);
+
+        mainBtns.style.display = 'none';
+        subBtns.style.display = 'grid';
+    }
+
+    executePlayerTurn(type, payload) {
+        this.isTurnLocked = true;
+        document.getElementById('battle-sub-btns').style.display = 'none';
+        document.getElementById('battle-main-btns').style.display = 'grid';
+
+        if (type === 'skill') {
+            this.calculateDamage(this.playerMon, this.enemyMon, payload, () => {
+                if (this.enemyMon.currentHp <= 0) {
+                    this.winBattle();
+                } else {
+                    setTimeout(() => this.executeEnemyTurn(), 1000);
+                }
+            });
+        } else if (type === 'item') {
+            if (payload.id.startsWith('capsule')) {
+                this.attemptCatch(payload);
+            } else if (payload.id.startsWith('potion')) {
+                payload.count--;
+                this.playerMon.currentHp = Math.min(this.playerMon.maxHp, this.playerMon.currentHp + payload.healAmount);
+                this.log(`[${this.playerMon.name}] 의 체력이 ${payload.healAmount} 회복되었다!`);
+                this.game.sound.playSFX('click');
+                this.updateUI();
+                setTimeout(() => this.executeEnemyTurn(), 1000);
+            }
+        }
+    }
+
+    calculateDamage(attacker, defender, skill, callback) {
+        const typeMult = (TYPE_CHART[skill.type] && TYPE_CHART[skill.type][defender.type]) || 1.0;
+        const isCrit = Math.random() < 0.1;
+        const critMult = isCrit ? 1.5 : 1.0;
+
+        const baseDmg = (((2 * attacker.level / 5 + 2) * skill.power * (attacker.atk / defender.def)) / 50) + 2;
+        const finalDmg = Math.floor(baseDmg * typeMult * critMult * (0.85 + Math.random() * 0.15));
+
+        defender.currentHp = Math.max(0, defender.currentHp - finalDmg);
+        this.game.sound.playSFX('hit');
+
+        let effText = '';
+        if (typeMult > 1.0) effText = ' 효과가 엄청났다!';
+        else if (typeMult < 1.0 && typeMult > 0) effText = ' 효과가 별로인 듯하다...';
+        else if (typeMult === 0) effText = ' 효과가 전혀 없었다!';
+
+        this.log(`[${attacker.name}] 의 ${skill.name}! ${finalDmg} 데미지!${isCrit ? ' 급소에 맞았다!' : ''}${effText}`);
+        this.updateUI();
+
+        if (callback) callback();
+    }
+
+    executeEnemyTurn() {
+        if (this.enemyMon.currentHp <= 0) return;
+        const randomSkill = this.enemyMon.skills[Math.floor(Math.random() * this.enemyMon.skills.length)];
+
+        this.calculateDamage(this.enemyMon, this.playerMon, randomSkill, () => {
+            if (this.playerMon.currentHp <= 0) {
+                this.log(`[${this.playerMon.name}] 이(가) 쓰러졌다!`);
+                const nextMon = this.game.player.party.find(m => m.currentHp > 0);
+                if (nextMon) {
+                    this.playerMon = nextMon;
+                    this.log(`[${nextMon.name}] 이(가) 다음으로 배틀에 나선다!`);
+                    this.updateUI();
+                    this.isTurnLocked = false;
+                } else {
+                    this.loseBattle();
+                }
+            } else {
+                this.isTurnLocked = false;
+            }
+        });
+    }
+
+    attemptCatch(capsuleItem) {
+        capsuleItem.count--;
+        this.log(`[${capsuleItem.name}] 을(를) 던졌다!`);
+        this.game.sound.playSFX('catch');
+
+        const hpFactor = (3 * this.enemyMon.maxHp - 2 * this.enemyMon.currentHp) / (3 * this.enemyMon.maxHp);
+        const catchRate = hpFactor * capsuleItem.catchRate * (this.enemyMon.template.rarity === '전설' ? 0.3 : 0.8);
+
+        setTimeout(() => {
+            if (Math.random() < catchRate) {
+                this.log(`축하합니다! [${this.enemyMon.name}] 을(를) 성공적으로 포획했습니다!`);
+                this.game.sound.playSFX('victory');
+                
+                this.addMonsterToPlayer(this.enemyMon);
+
+                this.endBattle();
+            } else {
+                this.log(`아깝다! 몬스터가 캡슐에서 튀어나왔다!`);
+                setTimeout(() => this.executeEnemyTurn(), 1000);
+            }
+        }, 1200);
+    }
+
+    // 플레이어 승리 시 몬스터 자동 포획 및 동료 추가 메서드
+    addMonsterToPlayer(mon) {
+        // 체력 일부 회복 후 동료로 영입
+        mon.currentHp = mon.maxHp;
+        
+        if (this.game.player.party.length < 6) {
+            this.game.player.party.push(mon);
+            this.log(`🎉 [${mon.name}] 이(가) 당신의 파티 동료가 되었습니다!`);
+        } else {
+            this.log(`🎉 [${mon.name}] 을(를) 획득했으나, 파티가 가득 차 보관함으로 전송되었습니다.`);
+        }
+
+        // 퀘스트 달성 체크
+        this.game.player.quests.forEach(q => {
+            if (q.id === 1 && !q.done) {
+                q.progress++;
+                if (q.progress >= q.target) {
+                    q.done = true;
+                    this.game.player.gold += q.reward;
+                    this.game.ui.showToast(`퀘스트 달성! 보상 ${q.reward} 골드 획득!`);
+                }
+            }
+        });
+    }
+
+    runAway() {
+        if (Math.random() < 0.8) {
+            this.log('무사히 도망쳤다!');
+            setTimeout(() => this.endBattle(), 600);
+        } else {
+            this.log('도망치는데 실패했다!');
+            setTimeout(() => this.executeEnemyTurn(), 1000);
+        }
+    }
+
+    winBattle() {
+        this.game.sound.playSFX('victory');
+        const expGained = Math.floor(this.enemyMon.level * 25 * (this.enemyMon.template.rarity === '전설' ? 2 : 1));
+        const goldGained = this.enemyMon.level * 15;
+        this.game.player.gold += goldGained;
+
+        this.log(`전투 승리! ${expGained} 경험치 및 ${goldGained} 골드 획득!`);
+
+        const leveledUp = this.playerMon.gainExp(expGained);
+        if (leveledUp) {
+            this.log(`✨ [${this.playerMon.name}] 의 레벨이 ${this.playerMon.level} 로 올라갔다!`);
+        }
+
+        // 승리 시 상대 몬스터를 자동으로 내 것으로 습득
+        this.addMonsterToPlayer(this.enemyMon);
+
+        setTimeout(() => this.endBattle(), 1800);
+    }
+
+    loseBattle() {
+        this.log('지니고 있던 모든 몬스터가 쓰러졌다... 눈앞이 캄캄해졌다!');
+        setTimeout(() => {
+            this.game.player.party.forEach(m => m.currentHp = m.maxHp);
+            this.game.player.x = 2 * TILE_SIZE;
+            this.game.player.y = 2 * TILE_SIZE;
+            this.endBattle();
+        }, 2000);
+    }
+
+    endBattle() {
+        this.active = false;
+        this.isTurnLocked = false;
+        document.getElementById('battle-ui').classList.remove('active');
+        document.getElementById('battle-log').innerHTML = '';
+        this.game.ui.updateHUD();
+    }
+}
+
+// --- 8. UI 엔진 및 모달 제어기 ---
+class UIEngine {
+    constructor(game) {
+        this.game = game;
+        this.bindEvents();
+    }
+
+    bindEvents() {
+        const bindDpad = (btnId, key) => {
+            const el = document.getElementById(btnId);
+            if (!el) return;
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); this.game.keys[key] = true; });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); this.game.keys[key] = false; });
+            el.addEventListener('mousedown', () => { this.game.keys[key] = true; });
+            el.addEventListener('mouseup', () => { this.game.keys[key] = false; });
+        };
+
+        bindDpad('btn-up', 'ArrowUp');
+        bindDpad('btn-down', 'ArrowDown');
+        bindDpad('btn-left', 'ArrowLeft');
+        bindDpad('btn-right', 'ArrowRight');
+    }
+
+    updateHUD() {
+        document.getElementById('hud-gold').innerText = this.game.player.gold.toLocaleString();
+        
+        const biome = this.game.map.getBiomeByCoords(
+            Math.floor(this.game.player.x / TILE_SIZE),
+            Math.floor(this.game.player.y / TILE_SIZE)
+        );
+        document.getElementById('hud-location').innerText = biome.name;
+
+        const timeHours = Math.floor(this.game.timeOfDay / 60);
+        const isNight = timeHours < 6 || timeHours >= 18;
+        document.getElementById('hud-time').innerText = `${String(timeHours).padStart(2, '0')}:00 (${isNight ? '밤 🌙' : '낮 ☀️'})`;
+    }
+
+    showToast(msg) {
+        const zone = document.getElementById('notification-zone');
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.innerText = msg;
+        zone.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    openModal(type) {
+        this.game.sound.playSFX('click');
+        const modal = document.getElementById('modal-container');
+        const title = document.getElementById('modal-title');
+        const body = document.getElementById('modal-body');
+        body.innerHTML = '';
+        body.style.gridTemplateColumns = 'repeat(auto-fill, minmax(240px, 1fr))';
+
+        if (type === 'pokedex') {
+            title.innerText = `📖 도감 (${this.game.player.pokedex.size}/150종 발견)`;
+            this.game.db.monsters.forEach(m => {
+                const isDiscovered = this.game.player.pokedex.has(m.id);
+                const card = document.createElement('div');
+                card.className = 'mon-card';
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <strong>#${String(m.id).padStart(3, '0')} ${isDiscovered ? m.name : '???'}</strong>
+                        <span class="badge type-${m.type}">${isDiscovered ? m.type : '???'}</span>
+                    </div>
+                    <div style="font-size:12px; color:var(--text-muted);">${isDiscovered ? m.description : '아직 다가가보지 않은 미지의 몬스터입니다.'}</div>
+                `;
+                body.appendChild(card);
+            });
+        } else if (type === 'party') {
+            title.innerText = '🐾 나의 파티 몬스터';
+            this.game.player.party.forEach((m) => {
+                const card = document.createElement('div');
+                card.className = `mon-card ${m.isShiny ? 'shiny' : ''}`;
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between;">
+                        <strong>${m.isShiny ? '✨ 이로치 ' : ''}${m.name} (Lv.${m.level})</strong>
+                        <span class="badge type-${m.type}">${m.type}</span>
+                    </div>
+                    <div style="font-size:12px; margin-top:4px;">체력: ${m.currentHp} / ${m.maxHp}</div>
+                    <div style="font-size:12px;">공격: ${m.atk} | 방어: ${m.def} | 스피드: ${m.spd}</div>
+                    <div class="hp-bar-outer"><div class="hp-bar-inner" style="width:${(m.currentHp/m.maxHp)*100}%"></div></div>
+                `;
+                body.appendChild(card);
+            });
+        } else if (type === 'inventory') {
+            title.innerText = '🎒 보유 아이템';
+            this.game.player.inventory.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'mon-card';
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <strong>${item.name}</strong>
+                        <span style="color:var(--accent-gold); font-weight:bold;">${item.count} 개</span>
+                    </div>
+                `;
+                body.appendChild(card);
+            });
+        } else if (type === 'shop') {
+            title.innerText = '🏪 잡화 상점';
+            this.game.player.inventory.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'mon-card';
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <strong>${item.name}</strong>
+                        <span>💰 ${item.price} G</span>
+                    </div>
+                    <button class="btn btn-primary" style="margin-top:8px;" onclick="Game.buyItem('${item.id}')">구매하기</button>
+                `;
+                body.appendChild(card);
+            });
+        } else if (type === 'quests') {
+            title.innerText = '📜 모험 퀘스트';
+            this.game.player.quests.forEach(q => {
+                const card = document.createElement('div');
+                card.className = 'mon-card';
+                card.innerHTML = `
+                    <div style="font-weight:bold; color:var(--accent-gold);">${q.title}</div>
+                    <div style="font-size:13px;">${q.desc}</div>
+                    <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">진행도: ${q.progress}/${q.target} ${q.done ? '(완료됨 ✅)' : ''}</div>
+                `;
+                body.appendChild(card);
+            });
+        } else if (type === 'system') {
+            title.innerText = '⚙️ 설정 및 데이터 저장';
+            body.style.gridTemplateColumns = '1fr';
+            body.innerHTML = `
+                <div style="display:flex; flex-direction:column; gap:12px; max-width:300px; margin:0 auto;">
+                    <button class="btn btn-primary" onclick="Game.saveGame()">💾 진행 상황 저장하기</button>
+                    <button class="btn" style="background:#ef4444;" onclick="Game.resetGame()">🔄 데이터 초기화 및 새로 시작</button>
+                </div>
+            `;
+        }
+
+        modal.classList.add('active');
+    }
+
+    closeModal() {
+        document.getElementById('modal-container').classList.remove('active');
+    }
+}
+
+// --- 9. 메인 게임 루프 & 구동 엔진 ---
+class ContinuumGame {
+    constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.canvas.width = CANVAS_WIDTH;
+        this.canvas.height = CANVAS_HEIGHT;
+
+        this.sound = new SoundEngine();
+        this.db = new MonsterDatabase();
+        this.map = new MapEngine();
+        this.player = new Player(3 * TILE_SIZE, 3 * TILE_SIZE);
+        this.battle = new BattleSystem(this);
+        this.ui = new UIEngine(this);
+
+        this.keys = {};
+        this.timeOfDay = 720;
+        this.camera = { x: 0, y: 0 };
+
+        this.initStarterMonster();
+        this.bindInput();
+        this.loadGame();
+    }
+
+    initStarterMonster() {
+        if (this.player.party.length === 0) {
+            const starterTemplate = this.db.getTemplate(1);
+            const starterMon = new Monster(starterTemplate, 5);
+            this.player.party.push(starterMon);
+            this.player.pokedex.add(starterTemplate.id);
+        }
+    }
+
+    bindInput() {
+        window.addEventListener('keydown', (e) => {
+            this.keys[e.key] = true;
+            this.sound.init();
+        });
+        window.addEventListener('keyup', (e) => {
+            this.keys[e.key] = false;
+        });
+    }
+
+    buyItem(itemId) {
+        const item = this.player.inventory.find(i => i.id === itemId);
+        if (item) {
+            if (this.player.gold >= item.price) {
+                this.player.gold -= item.price;
+                item.count++;
+                this.sound.playSFX('click');
+                this.ui.showToast(`${item.name} 1개를 구매했습니다!`);
+                this.ui.updateHUD();
+                this.ui.openModal('shop');
+            } else {
+                this.ui.showToast('골드가 부족합니다!');
+            }
+        }
+    }
+
+    onEncounter(tileX, tileY) {
+        if (this.battle.active) return;
+        
+        const biome = this.map.getBiomeByCoords(tileX, tileY);
+        const [minId, maxId] = biome.monRange;
+        const randomId = Math.floor(Math.random() * (maxId - minId + 1)) + minId;
+
+        const template = this.db.getTemplate(randomId);
+        const isShiny = Math.random() < 0.05;
+        const wildMon = new Monster(template, Math.floor(Math.random() * 5) + 3, isShiny);
+
+        this.battle.startBattle(wildMon);
+    }
+
+    update() {
+        this.timeOfDay = (this.timeOfDay + 0.1) % 1440;
+
+        if (!this.battle.active) {
+            this.player.update(this.keys, this.map, (x, y) => this.onEncounter(x, y));
+
+            this.camera.x = Math.max(0, Math.min(this.map.cols * TILE_SIZE - CANVAS_WIDTH, this.player.x - CANVAS_WIDTH / 2));
+            this.camera.y = Math.max(0, Math.min(this.map.rows * TILE_SIZE - CANVAS_HEIGHT, this.player.y - CANVAS_HEIGHT / 2));
+        }
+
+        this.ui.updateHUD();
+    }
+
+    draw() {
+        this.ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+        this.map.draw(this.ctx, this.camera);
+        this.player.draw(this.ctx, this.camera);
+
+        const timeHours = this.timeOfDay / 60;
+        let nightOpacity = 0;
+        if (timeHours < 6) nightOpacity = 0.5;
+        else if (timeHours < 8) nightOpacity = 0.5 * (1 - (timeHours - 6) / 2);
+        else if (timeHours > 18 && timeHours < 20) nightOpacity = 0.5 * ((timeHours - 18) / 2);
+        else if (timeHours >= 20) nightOpacity = 0.5;
+
+        if (nightOpacity > 0) {
+            this.ctx.fillStyle = `rgba(15, 23, 42, ${nightOpacity})`;
+            this.ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        }
+    }
+
+    loop() {
+        this.update();
+        this.draw();
+        requestAnimationFrame(() => this.loop());
+    }
+
+    saveGame() {
+        const saveData = {
+            player: {
+                x: this.player.x,
+                y: this.player.y,
+                gold: this.player.gold,
+                inventory: this.player.inventory,
+                quests: this.player.quests,
+                pokedex: Array.from(this.player.pokedex),
+                party: this.player.party
+            }
+        };
+        localStorage.setItem('MONSTER_CONTINUUM_SAVE', JSON.stringify(saveData));
+        this.ui.showToast('게임이 로컬에 저장되었습니다!');
+    }
+
+    loadGame() {
+        const raw = localStorage.getItem('MONSTER_CONTINUUM_SAVE');
+        if (!raw) return;
+        try {
+            const data = JSON.parse(raw);
+            this.player.x = data.player.x;
+            this.player.y = data.player.y;
+            this.player.gold = data.player.gold;
+            this.player.inventory = data.player.inventory;
+            this.player.quests = data.player.quests;
+            this.player.pokedex = new Set(data.player.pokedex);
+            
+            this.player.party = data.player.party.map(m => {
+                const inst = new Monster(m.template, m.level, m.isShiny);
+                Object.assign(inst, m);
+                return inst;
+            });
+            this.ui.showToast('저장된 진행 데이터를 불러왔습니다.');
+        } catch(e) {
+            console.error('Save data load failed', e);
+        }
+    }
+
+    resetGame() {
+        if (confirm('모든 진행 데이터가 초기화됩니다. 정말 다시 시작하시겠습니까?')) {
+            localStorage.removeItem('MONSTER_CONTINUUM_SAVE');
+            location.reload();
+        }
+    }
+}
+
+// --- 10. 엔트리 포인트 실행 ---
+let Game;
+window.onload = () => {
+    Game = new ContinuumGame();
+    Game.loop();
+};
+</script>
+</body>
+</html>
